@@ -1,0 +1,1215 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI 竞技场</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-primary: #0f0f1a;
+            --bg-secondary: #1a1a2e;
+            --bg-card: #16213e;
+            --bg-hover: #1f2b47;
+            --text-primary: #e8e8f0;
+            --text-secondary: #8888a8;
+            --text-muted: #555578;
+            --accent-blue: #4d6bfe;
+            --accent-purple: #6236ff;
+            --accent-orange: #ff6a00;
+            --accent-green: #00c853;
+            --accent-red: #ff3d57;
+            --border: #2a2a4a;
+            --radius: 12px;
+            --radius-sm: 8px;
+            --shadow: 0 4px 24px rgba(0,0,0,0.3);
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+            background: var(--bg-primary);
+            color: var(--text-primary);
+            min-height: 100vh;
+            overflow: hidden;
+        }
+
+        /* ---- 布局 ---- */
+        .app { display: flex; height: 100vh; }
+
+        .sidebar {
+            width: 300px;
+            background: var(--bg-secondary);
+            border-right: 1px solid var(--border);
+            display: flex;
+            flex-direction: column;
+            flex-shrink: 0;
+        }
+
+        .main { flex: 1; display: flex; flex-direction: column; overflow: hidden; }
+
+        /* ---- 侧边栏 ---- */
+        .sidebar-header {
+            padding: 20px;
+            border-bottom: 1px solid var(--border);
+        }
+
+        .sidebar-header h1 {
+            font-size: 20px;
+            font-weight: 700;
+            background: linear-gradient(135deg, var(--accent-blue), var(--accent-purple));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .sidebar-header h1 span { font-size: 24px; -webkit-text-fill-color: initial; }
+
+        .sidebar-section {
+            padding: 16px 20px;
+            border-bottom: 1px solid var(--border);
+        }
+
+        .sidebar-section h3 {
+            font-size: 11px;
+            font-weight: 600;
+            color: var(--text-muted);
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            margin-bottom: 12px;
+        }
+
+        .add-model-btns { display: flex; flex-direction: column; gap: 8px; }
+
+        .add-model-btn {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 10px 14px;
+            border: 1px solid var(--border);
+            border-radius: var(--radius-sm);
+            background: transparent;
+            color: var(--text-primary);
+            font-size: 13px;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .add-model-btn:hover { background: var(--bg-hover); border-color: var(--accent-blue); }
+        .add-model-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+        .add-model-btn .icon { font-size: 18px; }
+        .add-model-btn .dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+
+        /* 已添加模型 */
+        .model-card {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 10px 12px;
+            border-radius: var(--radius-sm);
+            background: var(--bg-card);
+            margin-bottom: 6px;
+            position: relative;
+            transition: all 0.2s;
+        }
+
+        .model-card:hover { background: var(--bg-hover); }
+
+        .model-card .model-icon { font-size: 20px; }
+
+        .model-card .model-info { flex: 1; min-width: 0; }
+        .model-card .model-name { font-size: 13px; font-weight: 500; }
+        .model-card .model-status {
+            font-size: 11px;
+            color: var(--text-muted);
+            display: flex;
+            align-items: center;
+            gap: 4px;
+        }
+
+        .status-dot {
+            width: 6px; height: 6px; border-radius: 50%;
+            background: var(--accent-green);
+        }
+        .status-dot.thinking { background: var(--accent-orange); animation: pulse 1s infinite; }
+        .status-dot.error { background: var(--accent-red); }
+        .status-dot.timeout { background: var(--accent-orange); }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.3; }
+        }
+
+        .model-card .model-actions { display: flex; gap: 4px; }
+
+        .model-card .btn-icon {
+            width: 28px; height: 28px;
+            border: none; border-radius: 6px;
+            background: transparent;
+            color: var(--text-muted);
+            cursor: pointer;
+            display: flex; align-items: center; justify-content: center;
+            font-size: 14px;
+            transition: all 0.2s;
+        }
+
+        .model-card .btn-icon:hover { background: var(--bg-hover); color: var(--text-primary); }
+        .model-card .btn-icon.judge-btn.active { color: #ffd700; }
+        .model-card .btn-icon.remove-btn:hover { color: var(--accent-red); }
+
+        .judge-badge {
+            position: absolute;
+            top: -4px;
+            right: -4px;
+            font-size: 14px;
+        }
+
+        /* 设置区 */
+        .setting-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 10px;
+            font-size: 13px;
+        }
+
+        .setting-row label { color: var(--text-secondary); }
+
+        .setting-row input[type="number"] {
+            width: 60px;
+            padding: 4px 8px;
+            border: 1px solid var(--border);
+            border-radius: 6px;
+            background: var(--bg-card);
+            color: var(--text-primary);
+            font-size: 13px;
+            text-align: center;
+        }
+
+        .setting-row input[type="number"]:focus {
+            outline: none;
+            border-color: var(--accent-blue);
+        }
+
+        /* ---- 主区域 ---- */
+        .main-header {
+            padding: 16px 24px;
+            border-bottom: 1px solid var(--border);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            background: var(--bg-secondary);
+        }
+
+        .mode-tabs {
+            display: flex;
+            gap: 4px;
+            background: var(--bg-primary);
+            border-radius: var(--radius-sm);
+            padding: 3px;
+        }
+
+        .mode-tab {
+            padding: 8px 20px;
+            border: none;
+            border-radius: 6px;
+            background: transparent;
+            color: var(--text-secondary);
+            font-size: 13px;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .mode-tab.active {
+            background: var(--accent-blue);
+            color: white;
+        }
+
+        .mode-tab:hover:not(.active) { color: var(--text-primary); }
+
+        .header-actions { display: flex; gap: 8px; }
+
+        .btn {
+            padding: 8px 16px;
+            border: 1px solid var(--border);
+            border-radius: var(--radius-sm);
+            background: transparent;
+            color: var(--text-secondary);
+            font-size: 12px;
+            cursor: pointer;
+            transition: all 0.2s;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .btn:hover { background: var(--bg-hover); color: var(--text-primary); }
+        .btn.btn-primary { background: var(--accent-blue); border-color: var(--accent-blue); color: white; }
+        .btn.btn-primary:hover { background: #3a5ae0; }
+        .btn.btn-danger { border-color: var(--accent-red); color: var(--accent-red); }
+        .btn.btn-danger:hover { background: rgba(255,61,87,0.1); }
+        .btn:disabled { opacity: 0.4; cursor: not-allowed; }
+
+        /* ---- 对话区域 ---- */
+        .conversation-area {
+            flex: 1;
+            overflow-y: auto;
+            padding: 24px;
+            scroll-behavior: smooth;
+        }
+
+        .conversation-area::-webkit-scrollbar { width: 6px; }
+        .conversation-area::-webkit-scrollbar-track { background: transparent; }
+        .conversation-area::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+
+        .empty-state {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100%;
+            color: var(--text-muted);
+            text-align: center;
+        }
+
+        .empty-state .emoji { font-size: 64px; margin-bottom: 16px; }
+        .empty-state h2 { font-size: 18px; margin-bottom: 8px; color: var(--text-secondary); }
+        .empty-state p { font-size: 14px; max-width: 400px; line-height: 1.6; }
+
+        .message {
+            margin-bottom: 20px;
+            animation: fadeIn 0.3s ease;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .message-header {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            margin-bottom: 8px;
+        }
+
+        .message-avatar {
+            width: 32px;
+            height: 32px;
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 16px;
+            font-weight: 600;
+        }
+
+        .message-name {
+            font-size: 13px;
+            font-weight: 600;
+        }
+
+        .message-time {
+            font-size: 11px;
+            color: var(--text-muted);
+        }
+
+        .message-round {
+            font-size: 11px;
+            padding: 2px 8px;
+            border-radius: 4px;
+            background: var(--bg-hover);
+            color: var(--text-muted);
+        }
+
+        .message-body {
+            padding: 14px 18px;
+            border-radius: var(--radius);
+            line-height: 1.7;
+            font-size: 14px;
+            max-width: 85%;
+        }
+
+        .message.user .message-body {
+            background: var(--accent-blue);
+            color: white;
+            margin-left: 40px;
+        }
+
+        .message.assistant .message-body,
+        .message.debater .message-body {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+        }
+
+        .message.judge .message-body {
+            background: linear-gradient(135deg, rgba(255,215,0,0.1), rgba(255,165,0,0.05));
+            border: 1px solid rgba(255,215,0,0.3);
+        }
+
+        .message.topic .message-body {
+            background: linear-gradient(135deg, rgba(77,107,254,0.15), rgba(98,54,255,0.1));
+            border: 1px solid rgba(77,107,254,0.3);
+            text-align: center;
+            font-size: 16px;
+            font-weight: 600;
+            max-width: 100%;
+        }
+
+        .message.system .message-body {
+            text-align: center;
+            color: var(--text-muted);
+            font-style: italic;
+            font-size: 13px;
+            background: none;
+        }
+
+        .message.timeout .message-body {
+            opacity: 0.6;
+        }
+
+        .judge-crown { color: #ffd700; }
+
+        /* ---- 输入区 ---- */
+        .input-area {
+            padding: 16px 24px;
+            border-top: 1px solid var(--border);
+            background: var(--bg-secondary);
+        }
+
+        .input-wrapper {
+            display: flex;
+            gap: 10px;
+            align-items: flex-end;
+        }
+
+        .input-wrapper textarea {
+            flex: 1;
+            padding: 12px 16px;
+            border: 1px solid var(--border);
+            border-radius: var(--radius);
+            background: var(--bg-card);
+            color: var(--text-primary);
+            font-size: 14px;
+            font-family: inherit;
+            resize: none;
+            min-height: 48px;
+            max-height: 150px;
+            line-height: 1.5;
+        }
+
+        .input-wrapper textarea:focus {
+            outline: none;
+            border-color: var(--accent-blue);
+        }
+
+        .input-wrapper textarea::placeholder { color: var(--text-muted); }
+
+        .input-btns { display: flex; gap: 6px; }
+
+        .send-btn {
+            padding: 12px 24px;
+            border: none;
+            border-radius: var(--radius);
+            background: var(--accent-blue);
+            color: white;
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .send-btn:hover { background: #3a5ae0; }
+        .send-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+
+        .stop-btn {
+            padding: 12px 24px;
+            border: 1px solid var(--accent-red);
+            border-radius: var(--radius);
+            background: rgba(255,61,87,0.1);
+            color: var(--accent-red);
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .stop-btn:hover { background: rgba(255,61,87,0.2); }
+
+        /* ---- 会话弹窗 ---- */
+        .modal-overlay {
+            display: none;
+            position: fixed;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background: rgba(0,0,0,0.6);
+            z-index: 100;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .modal-overlay.active { display: flex; }
+
+        .modal {
+            background: var(--bg-secondary);
+            border: 1px solid var(--border);
+            border-radius: var(--radius);
+            width: 500px;
+            max-height: 70vh;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .modal-header {
+            padding: 16px 20px;
+            border-bottom: 1px solid var(--border);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        .modal-header h2 { font-size: 16px; }
+        .modal-close {
+            width: 28px; height: 28px; border: none;
+            border-radius: 6px; background: transparent;
+            color: var(--text-muted); cursor: pointer;
+            font-size: 18px;
+        }
+        .modal-close:hover { background: var(--bg-hover); }
+
+        .modal-body {
+            padding: 20px;
+            overflow-y: auto;
+            flex: 1;
+        }
+
+        .session-item {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 12px;
+            border-radius: var(--radius-sm);
+            background: var(--bg-card);
+            margin-bottom: 8px;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .session-item:hover { background: var(--bg-hover); }
+
+        .session-info { flex: 1; min-width: 0; }
+        .session-info .session-models { font-size: 13px; font-weight: 500; }
+        .session-info .session-meta { font-size: 11px; color: var(--text-muted); margin-top: 4px; }
+
+        .session-actions { display: flex; gap: 4px; }
+
+        /* ---- Toast 通知 ---- */
+        .toast-container {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            z-index: 200;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .toast {
+            padding: 12px 20px;
+            border-radius: var(--radius-sm);
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            color: var(--text-primary);
+            font-size: 13px;
+            box-shadow: var(--shadow);
+            animation: slideIn 0.3s ease;
+        }
+
+        .toast.success { border-left: 3px solid var(--accent-green); }
+        .toast.error { border-left: 3px solid var(--accent-red); }
+        .toast.info { border-left: 3px solid var(--accent-blue); }
+
+        @keyframes slideIn {
+            from { opacity: 0; transform: translateX(20px); }
+            to { opacity: 1; transform: translateX(0); }
+        }
+
+        /* ---- 响应式 ---- */
+        @media (max-width: 768px) {
+            .sidebar { width: 240px; }
+            .message-body { max-width: 95% !important; }
+        }
+
+        /* 加载指示器 */
+        .typing-indicator {
+            display: inline-flex;
+            gap: 4px;
+            padding: 4px 0;
+        }
+        .typing-indicator span {
+            width: 6px; height: 6px;
+            border-radius: 50%;
+            background: var(--text-muted);
+            animation: typing 1.4s infinite;
+        }
+        .typing-indicator span:nth-child(2) { animation-delay: 0.2s; }
+        .typing-indicator span:nth-child(3) { animation-delay: 0.4s; }
+
+        @keyframes typing {
+            0%, 60%, 100% { opacity: 0.3; transform: scale(0.8); }
+            30% { opacity: 1; transform: scale(1); }
+        }
+
+        /* 辩论赛状态条 */
+        .arena-status {
+            padding: 8px 16px;
+            background: var(--bg-card);
+            border-bottom: 1px solid var(--border);
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            font-size: 13px;
+        }
+
+        .arena-status .status-badge {
+            padding: 2px 10px;
+            border-radius: 4px;
+            font-size: 12px;
+            font-weight: 600;
+        }
+
+        .arena-status .status-badge.running {
+            background: rgba(0,200,83,0.15);
+            color: var(--accent-green);
+        }
+
+        .arena-status .status-badge.idle {
+            background: var(--bg-hover);
+            color: var(--text-muted);
+        }
+    </style>
+</head>
+<body>
+    <div class="app">
+        <!-- 侧边栏 -->
+        <aside class="sidebar">
+            <div class="sidebar-header">
+                <h1><span>⚔️</span> AI 竞技场</h1>
+            </div>
+
+            <!-- 添加模型 -->
+            <div class="sidebar-section">
+                <h3>添加参赛模型</h3>
+                <div class="add-model-btns" id="addModelBtns">
+                    <!-- 动态生成 -->
+                </div>
+            </div>
+
+            <!-- 已添加模型 -->
+            <div class="sidebar-section" style="flex:1; overflow-y:auto;">
+                <h3>参赛阵容 <span id="modelCount" style="color:var(--accent-blue)">0</span></h3>
+                <div id="modelList">
+                    <p style="color:var(--text-muted);font-size:13px;text-align:center;padding:20px 0;">
+                        暂无模型，请先添加
+                    </p>
+                </div>
+            </div>
+
+            <!-- 设置 -->
+            <div class="sidebar-section">
+                <h3>竞技设置</h3>
+                <div class="setting-row">
+                    <label>辩论轮次</label>
+                    <input type="number" id="debateRounds" value="3" min="1" max="20" onchange="updateSettings()">
+                </div>
+                <div class="setting-row">
+                    <label>辩论超时(秒)</label>
+                    <input type="number" id="debateTimeout" value="120" min="30" max="600" onchange="updateSettings()">
+                </div>
+                <div class="setting-row">
+                    <label>问答超时(秒)</label>
+                    <input type="number" id="qaTimeout" value="60" min="10" max="300" onchange="updateSettings()">
+                </div>
+            </div>
+        </aside>
+
+        <!-- 主区域 -->
+        <div class="main">
+            <div class="main-header">
+                <div class="mode-tabs">
+                    <button class="mode-tab active" data-mode="qa" onclick="switchMode('qa')">💬 问答模式</button>
+                    <button class="mode-tab" data-mode="debate" onclick="switchMode('debate')">⚔️ 辩论模式</button>
+                </div>
+                <div class="header-actions">
+                    <button class="btn" onclick="saveSession()">💾 保存</button>
+                    <button class="btn" onclick="showSessions()">📂 会话</button>
+                    <button class="btn" onclick="exportCurrent()">📤 导出</button>
+                    <button class="btn btn-danger" onclick="clearConversation()">🗑️ 清空</button>
+                </div>
+            </div>
+
+            <div class="arena-status" id="arenaStatus" style="display:none;">
+                <span class="status-badge running" id="statusBadge">运行中</span>
+                <span id="statusText">问答进行中...</span>
+            </div>
+
+            <div class="conversation-area" id="conversationArea">
+                <div class="empty-state" id="emptyState">
+                    <div class="emoji">⚔️</div>
+                    <h2>欢迎来到 AI 竞技场</h2>
+                    <p>添加 AI 模型，开始问答或辩论。<br>支持 DeepSeek、通义千问、豆包等平台。</p>
+                </div>
+            </div>
+
+            <div class="input-area">
+                <div class="input-wrapper">
+                    <textarea id="inputBox" placeholder="输入问题（问答模式）或辩题（辩论模式）...  按 Ctrl+Enter 发送" rows="1" onkeydown="handleKeydown(event)"></textarea>
+                    <div class="input-btns">
+                        <button class="send-btn" id="sendBtn" onclick="sendMessage()">发送</button>
+                        <button class="stop-btn" id="stopBtn" style="display:none;" onclick="stopArena()">停止</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 会话弹窗 -->
+    <div class="modal-overlay" id="sessionModal">
+        <div class="modal">
+            <div class="modal-header">
+                <h2>📂 会话管理</h2>
+                <button class="modal-close" onclick="closeSessions()">✕</button>
+            </div>
+            <div class="modal-body" id="sessionList">
+                <p style="color:var(--text-muted);text-align:center;padding:30px 0;">暂无保存的会话</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast 容器 -->
+    <div class="toast-container" id="toastContainer"></div>
+
+    <script>
+    // ---- 全局状态 ----
+    let currentMode = 'qa';
+    let models = [];
+    let judgeModel = null;
+    let isRunning = false;
+    let ws = null;
+
+    // ---- 初始化 ----
+    async function init() {
+        loadPlatforms();
+        connectWS();
+        await loadModels();
+        await loadConversation();
+        await loadSettings();
+        autoResize();
+    }
+
+    // ---- API 调用 ----
+    async function api(method, path, body = null) {
+        const opts = {
+            method,
+            headers: { 'Content-Type': 'application/json' },
+        };
+        if (body) opts.body = JSON.stringify(body);
+        const res = await fetch(`/api${path}`, opts);
+        if (!res.ok) {
+            const err = await res.json().catch(() => ({ detail: res.statusText }));
+            throw new Error(err.detail || '请求失败');
+        }
+        return res.json();
+    }
+
+    // ---- 平台列表 ----
+    function loadPlatforms() {
+        api('GET', '/platforms').then(data => {
+            const container = document.getElementById('addModelBtns');
+            container.innerHTML = '';
+            for (const [key, info] of Object.entries(data.platforms)) {
+                const btn = document.createElement('button');
+                btn.className = 'add-model-btn';
+                btn.innerHTML = `
+                    <span class="dot" style="background:${info.color}"></span>
+                    <span class="icon">${info.icon}</span>
+                    <span>添加 ${info.name}</span>
+                `;
+                btn.onclick = () => addModel(key);
+                container.appendChild(btn);
+            }
+        });
+    }
+
+    // ---- 模型管理 ----
+    async function addModel(platform) {
+        try {
+            const data = await api('POST', '/models', { platform });
+            toast(`已添加 ${data.model.name}`, 'success');
+            await loadModels();
+        } catch (e) {
+            toast(e.message, 'error');
+        }
+    }
+
+    async function removeModel(modelId) {
+        if (!confirm('确定移除该模型？')) return;
+        try {
+            await api('DELETE', `/models/${modelId}`);
+            toast('已移除', 'info');
+            await loadModels();
+        } catch (e) {
+            toast(e.message, 'error');
+        }
+    }
+
+    async function setJudge(modelId) {
+        try {
+            await api('POST', `/models/${modelId}/judge`);
+            toast('已设置裁判', 'success');
+            await loadModels();
+        } catch (e) {
+            toast(e.message, 'error');
+        }
+    }
+
+    async function loadModels() {
+        try {
+            const data = await api('GET', '/models');
+            models = data.models || [];
+            judgeModel = data.judge;
+            renderModels();
+        } catch (e) { console.error(e); }
+    }
+
+    function renderModels() {
+        const container = document.getElementById('modelList');
+        document.getElementById('modelCount').textContent = models.length;
+
+        if (models.length === 0) {
+            container.innerHTML = '<p style="color:var(--text-muted);font-size:13px;text-align:center;padding:20px 0;">暂无模型，请先添加</p>';
+            return;
+        }
+
+        container.innerHTML = models.map(m => `
+            <div class="model-card">
+                ${m.is_judge ? '<span class="judge-badge">👑</span>' : ''}
+                <span class="model-icon">${m.icon}</span>
+                <div class="model-info">
+                    <div class="model-name">${m.name}</div>
+                    <div class="model-status">
+                        <span class="status-dot ${m.status === 'thinking' ? 'thinking' : m.status === 'error' ? 'error' : m.status === 'timeout' ? 'timeout' : ''}"></span>
+                        ${m.status === 'thinking' ? '思考中...' : m.status === 'judging' ? '评判中...' : m.status === 'error' ? '出错了' : m.status === 'timeout' ? '超时' : '就绪'}
+                    </div>
+                </div>
+                <div class="model-actions">
+                    <button class="btn-icon judge-btn ${m.is_judge ? 'active' : ''}" onclick="setJudge('${m.id}')" title="设为裁判">👑</button>
+                    <button class="btn-icon remove-btn" onclick="removeModel('${m.id}')" title="移除">✕</button>
+                </div>
+            </div>
+        `).join('');
+    }
+
+    // ---- 模式切换 ----
+    function switchMode(mode) {
+        currentMode = mode;
+        document.querySelectorAll('.mode-tab').forEach(t => {
+            t.classList.toggle('active', t.dataset.mode === mode);
+        });
+        const input = document.getElementById('inputBox');
+        input.placeholder = mode === 'qa'
+            ? '输入问题，所有模型将依次回答...'
+            : '输入辩题，模型将轮流辩论...';
+    }
+
+    // ---- 发送消息 ----
+    async function sendMessage() {
+        const input = document.getElementById('inputBox');
+        const text = input.value.trim();
+        if (!text) return;
+
+        if (models.length === 0) {
+            toast('请先添加至少一个模型', 'error');
+            return;
+        }
+
+        input.value = '';
+        autoResize();
+
+        try {
+            setRunning(true);
+            if (currentMode === 'qa') {
+                await api('POST', '/qa', { question: text });
+            } else {
+                if (models.length < 2) {
+                    toast('辩论模式至少需要 2 个模型', 'error');
+                    setRunning(false);
+                    return;
+                }
+                await api('POST', '/debate', { topic: text });
+            }
+        } catch (e) {
+            toast(e.message, 'error');
+            setRunning(false);
+        }
+    }
+
+    async function stopArena() {
+        try {
+            await api('POST', '/stop');
+            toast('已停止', 'info');
+        } catch (e) {
+            toast(e.message, 'error');
+        }
+        setRunning(false);
+    }
+
+    function setRunning(running) {
+        isRunning = running;
+        document.getElementById('sendBtn').style.display = running ? 'none' : '';
+        document.getElementById('stopBtn').style.display = running ? '' : 'none';
+        document.getElementById('arenaStatus').style.display = running ? 'flex' : 'none';
+        document.getElementById('statusText').textContent = running
+            ? (currentMode === 'qa' ? '问答进行中...' : '辩论进行中...')
+            : '';
+        document.getElementById('inputBox').disabled = running;
+    }
+
+    // ---- 设置 ----
+    async function loadSettings() {
+        try {
+            const s = await api('GET', '/settings');
+            document.getElementById('debateRounds').value = s.debate_rounds;
+            document.getElementById('debateTimeout').value = s.debate_timeout;
+            document.getElementById('qaTimeout').value = s.qa_timeout;
+        } catch (e) { console.error(e); }
+    }
+
+    async function updateSettings() {
+        try {
+            await api('POST', '/settings', {
+                debate_rounds: parseInt(document.getElementById('debateRounds').value),
+                debate_timeout: parseInt(document.getElementById('debateTimeout').value),
+                qa_timeout: parseInt(document.getElementById('qaTimeout').value),
+            });
+        } catch (e) { toast(e.message, 'error'); }
+    }
+
+    // ---- 对话 ----
+    async function loadConversation() {
+        try {
+            const data = await api('GET', '/conversation');
+            renderConversation(data.conversation || []);
+        } catch (e) { console.error(e); }
+    }
+
+    let allMessages = [];
+
+    function renderConversation(messages) {
+        allMessages = messages;
+        const area = document.getElementById('conversationArea');
+        const empty = document.getElementById('emptyState');
+
+        if (messages.length === 0) {
+            empty.style.display = 'flex';
+            area.querySelectorAll('.message').forEach(el => el.remove());
+            return;
+        }
+
+        empty.style.display = 'none';
+        // 清空并重新渲染
+        area.innerHTML = '';
+        messages.forEach(msg => appendMessage(msg));
+        area.appendChild(empty);
+        empty.style.display = 'none';
+    }
+
+    function appendMessage(msg) {
+        const area = document.getElementById('conversationArea');
+        const empty = document.getElementById('emptyState');
+        empty.style.display = 'none';
+
+        const div = document.createElement('div');
+        div.className = `message ${msg.role} ${msg.timeout ? 'timeout' : ''}`;
+
+        const modelInfo = models.find(m => m.id === msg.model_id);
+
+        let avatarStyle = '';
+        let avatarContent = '';
+        let name = '';
+
+        if (msg.role === 'user') {
+            avatarStyle = 'background:var(--accent-blue)';
+            avatarContent = '🙋';
+            name = '用户';
+        } else if (msg.role === 'topic') {
+            avatarStyle = 'background:var(--accent-purple)';
+            avatarContent = '🎯';
+            name = '辩题';
+        } else if (msg.role === 'system') {
+            div.innerHTML = `<div class="message-body">${escapeHtml(msg.content)}</div>`;
+            area.appendChild(div);
+            scrollToBottom();
+            return;
+        } else if (msg.role === 'judge') {
+            avatarStyle = 'background:linear-gradient(135deg, #ffd700, #ff8c00)';
+            avatarContent = '👑';
+            name = `裁判 ${msg.model_name || ''}`;
+        } else {
+            avatarStyle = modelInfo ? `background:${modelInfo.color}22;border:1px solid ${modelInfo.color}44` : 'background:var(--bg-card)';
+            avatarContent = modelInfo ? modelInfo.icon : '🤖';
+            name = msg.model_name || 'AI';
+        }
+
+        const roundTag = msg.round ? `<span class="message-round">第${msg.round}轮</span>` : '';
+        const judgeTag = msg.role === 'judge' ? '<span class="judge-crown">👑</span>' : '';
+        const timeStr = msg.timestamp ? new Date(msg.timestamp).toLocaleTimeString('zh-CN', {hour:'2-digit',minute:'2-digit'}) : '';
+
+        // 简单的 Markdown 渲染
+        const content = renderMarkdown(msg.content);
+
+        div.innerHTML = `
+            <div class="message-header">
+                <div class="message-avatar" style="${avatarStyle}">${avatarContent}</div>
+                <span class="message-name">${judgeTag}${name}</span>
+                ${roundTag}
+                <span class="message-time">${timeStr}</span>
+            </div>
+            <div class="message-body">${content}</div>
+        `;
+
+        area.appendChild(div);
+        scrollToBottom();
+    }
+
+    function scrollToBottom() {
+        const area = document.getElementById('conversationArea');
+        setTimeout(() => area.scrollTop = area.scrollHeight, 50);
+    }
+
+    // ---- Markdown 简易渲染 ----
+    function renderMarkdown(text) {
+        if (!text) return '';
+        let html = escapeHtml(text);
+        // 标题
+        html = html.replace(/^### (.+)$/gm, '<h4>$1</h4>');
+        html = html.replace(/^## (.+)$/gm, '<h3>$1</h3>');
+        html = html.replace(/^# (.+)$/gm, '<h2>$1</h2>');
+        // 粗体
+        html = html.replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
+        // 斜体
+        html = html.replace(/\*(.+?)\*/g, '<em>$1</em>');
+        // 行内代码
+        html = html.replace(/`(.+?)`/g, '<code style="background:var(--bg-hover);padding:2px 6px;border-radius:3px;font-size:12px;">$1</code>');
+        // 列表
+        html = html.replace(/^- (.+)$/gm, '<li>$1</li>');
+        html = html.replace(/^(\d+)\. (.+)$/gm, '<li>$2</li>');
+        // 换行
+        html = html.replace(/\n/g, '<br>');
+        return html;
+    }
+
+    function escapeHtml(text) {
+        const d = document.createElement('div');
+        d.textContent = text;
+        return d.innerHTML;
+    }
+
+    // ---- 会话管理 ----
+    async function saveSession() {
+        if (allMessages.length === 0) {
+            toast('没有可保存的会话', 'error');
+            return;
+        }
+        try {
+            const data = await api('POST', '/sessions/save');
+            toast(`会话已保存 (${data.session_id})`, 'success');
+        } catch (e) { toast(e.message, 'error'); }
+    }
+
+    async function showSessions() {
+        try {
+            const data = await api('GET', '/sessions');
+            const container = document.getElementById('sessionList');
+            if (data.sessions.length === 0) {
+                container.innerHTML = '<p style="color:var(--text-muted);text-align:center;padding:30px 0;">暂无保存的会话</p>';
+            } else {
+                container.innerHTML = data.sessions.map(s => `
+                    <div class="session-item">
+                        <div class="session-info">
+                            <div class="session-models">${s.models.join(' vs ')}</div>
+                            <div class="session-meta">${s.created_at ? new Date(s.created_at).toLocaleString('zh-CN') : ''} · ${s.message_count} 条消息</div>
+                        </div>
+                        <div class="session-actions">
+                            <button class="btn" onclick="loadSession('${s.id}')">加载</button>
+                            <button class="btn" onclick="exportSession('${s.id}')">导出</button>
+                            <button class="btn btn-danger" onclick="deleteSession('${s.id}')">删除</button>
+                        </div>
+                    </div>
+                `).join('');
+            }
+            document.getElementById('sessionModal').classList.add('active');
+        } catch (e) { toast(e.message, 'error'); }
+    }
+
+    function closeSessions() {
+        document.getElementById('sessionModal').classList.remove('active');
+    }
+
+    async function loadSession(sessionId) {
+        try {
+            const data = await api('GET', `/sessions/${sessionId}`);
+            renderConversation(data.conversation || []);
+            closeSessions();
+            toast('会话已加载', 'success');
+        } catch (e) { toast(e.message, 'error'); }
+    }
+
+    async function deleteSession(sessionId) {
+        if (!confirm('确定删除该会话？')) return;
+        try {
+            await api('DELETE', `/sessions/${sessionId}`);
+            toast('已删除', 'info');
+            showSessions();
+        } catch (e) { toast(e.message, 'error'); }
+    }
+
+    async function exportSession(sessionId) {
+        try {
+            const data = await api('GET', `/sessions/${sessionId}/export?format=markdown`);
+            downloadFile(data.filename, data.content);
+            toast('已导出', 'success');
+        } catch (e) { toast(e.message, 'error'); }
+    }
+
+    async function exportCurrent() {
+        if (allMessages.length === 0) {
+            toast('没有可导出的内容', 'error');
+            return;
+        }
+        try {
+            await saveSession();
+            const sessions = await api('GET', '/sessions');
+            if (sessions.sessions.length > 0) {
+                await exportSession(sessions.sessions[0].id);
+            }
+        } catch (e) { toast(e.message, 'error'); }
+    }
+
+    function downloadFile(filename, content) {
+        const blob = new Blob([content], { type: 'text/markdown;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = filename;
+        a.click();
+        URL.revokeObjectURL(url);
+    }
+
+    async function clearConversation() {
+        if (allMessages.length === 0) return;
+        if (!confirm('确定清空当前对话？')) return;
+        try {
+            await api('DELETE', '/conversation');
+            allMessages = [];
+            const area = document.getElementById('conversationArea');
+            area.querySelectorAll('.message').forEach(el => el.remove());
+            document.getElementById('emptyState').style.display = 'flex';
+            toast('已清空', 'info');
+        } catch (e) { toast(e.message, 'error'); }
+    }
+
+    // ---- WebSocket ----
+    function connectWS() {
+        const protocol = location.protocol === 'https:' ? 'wss' : 'ws';
+        ws = new WebSocket(`${protocol}://${location.host}/ws`);
+
+        ws.onopen = () => console.log('WS 已连接');
+        ws.onclose = () => {
+            console.log('WS 断开，3秒后重连...');
+            setTimeout(connectWS, 3000);
+        };
+
+        ws.onmessage = (event) => {
+            const data = JSON.parse(event.data);
+
+            switch (data.type) {
+                case 'new_message':
+                    allMessages.push(data.message);
+                    appendMessage(data.message);
+                    break;
+
+                case 'model_status':
+                    const m = models.find(m => m.id === data.model_id);
+                    if (m) {
+                        m.status = data.status;
+                        renderModels();
+                    }
+                    break;
+
+                case 'models_updated':
+                    models = data.models;
+                    judgeModel = data.judge;
+                    renderModels();
+                    break;
+
+                case 'settings_updated':
+                    loadSettings();
+                    break;
+
+                case 'conversation_cleared':
+                    allMessages = [];
+                    const area = document.getElementById('conversationArea');
+                    area.querySelectorAll('.message').forEach(el => el.remove());
+                    document.getElementById('emptyState').style.display = 'flex';
+                    break;
+
+                case 'arena_finished':
+                case 'arena_stopped':
+                    setRunning(false);
+                    models.forEach(m => m.status = 'ready');
+                    renderModels();
+                    break;
+            }
+        };
+    }
+
+    // ---- Toast ----
+    function toast(msg, type = 'info') {
+        const container = document.getElementById('toastContainer');
+        const el = document.createElement('div');
+        el.className = `toast ${type}`;
+        el.textContent = msg;
+        container.appendChild(el);
+        setTimeout(() => {
+            el.style.opacity = '0';
+            el.style.transition = 'opacity 0.3s';
+            setTimeout(() => el.remove(), 300);
+        }, 3000);
+    }
+
+    // ---- 工具 ----
+    function handleKeydown(e) {
+        if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
+            e.preventDefault();
+            sendMessage();
+        }
+    }
+
+    function autoResize() {
+        const ta = document.getElementById('inputBox');
+        ta.addEventListener('input', () => {
+            ta.style.height = 'auto';
+            ta.style.height = Math.min(ta.scrollHeight, 150) + 'px';
+        });
+    }
+
+    // 启动
+    init();
+    </script>
+</body>
+</html>
